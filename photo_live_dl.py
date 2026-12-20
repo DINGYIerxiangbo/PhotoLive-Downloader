@@ -261,7 +261,12 @@ class Http:
                 if got <= 512:
                     raise ApiError(f"内容太小({got}字节)")
                 os.replace(part, dest)
-                ok = (not expected_size) or got == expected_size
+                # 大小校验带容差：接口声明的原图大小（如喔图的 os）常偏大，
+                # 只要实际字节数不低于声明的 85%，即视为完整；明显偏小才算截断/不一致。
+                if not expected_size:
+                    ok = True
+                else:
+                    ok = got >= int(expected_size * 0.85)
                 return got, ok
             except StaleUrl:
                 _silent_remove(part)
@@ -915,14 +920,16 @@ class State:
         self.items: dict[str, dict] = {}      # uid -> {"path": rel, "size": n}
         self.assigned: dict[str, dict] = {}   # uid -> {"dir": rel, "name": name}
         self.used: dict[str, str] = {}        # "dir|name_lower" -> uid
+        self.incomplete: dict[str, dict] = {}  # uid -> {"path": rel, "size": n}（大小不一致，待重下）
         if os.path.exists(self.path):
             try:
                 with open(self.path, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 self.items = data.get("items") or {}
                 self.assigned = data.get("assigned") or {}
+                self.incomplete = data.get("incomplete") or {}
             except Exception:
-                self.items, self.assigned = {}, {}
+                self.items, self.assigned, self.incomplete = {}, {}, {}
         for uid, rec in self.assigned.items():
             key = f"{rec.get('dir','').lower()}|{str(rec.get('name','')).lower()}"
             self.used[key] = uid
@@ -949,13 +956,20 @@ class State:
         with self.lock:
             return self.items.get(uid)
 
-    def mark(self, uid: str, rel_path: str, size: int) -> None:
+    def mark(self, uid: str, rel_path: str, size: int, exact: bool = True) -> None:
         with self.lock:
-            self.items[uid] = {"path": rel_path, "size": int(size)}
+            # exact=False 表示大小与接口声明明显不一致（多半是半截文件），
+            # 记为"未完成"——下次重跑会识别出来重新下载。
+            if exact:
+                self.items[uid] = {"path": rel_path, "size": int(size)}
+            else:
+                self.items.pop(uid, None)
+                self.incomplete[uid] = {"path": rel_path, "size": int(size)}
 
     def save(self) -> None:
         with self.lock:
-            data = {"version": 1, "items": self.items, "assigned": self.assigned}
+            data = {"version": 2, "items": self.items, "assigned": self.assigned,
+                    "incomplete": self.incomplete}
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
@@ -969,13 +983,15 @@ class Runner:
     def __init__(self, adapter: Adapter, out_root: str, group_mode: str = "auto",
                  workers: int = 10, retries: int = 3, limit: int = 0,
                  log=None, progress=None, stop: threading.Event | None = None,
-                 dry_run: bool = False, name_override: str = "", only: str = ""):
+                 dry_run: bool = False, name_override: str = "", only: str = "",
+                 redownload: int = 3):
         self.adapter = adapter
         self.out_root = out_root
         self.group_mode = group_mode
         self.workers = max(1, int(workers))
         self.retries = max(0, int(retries))
         self.limit = max(0, int(limit))
+        self.redownload = max(0, int(redownload))
         self.log = log or (lambda m: print(m, flush=True))
         self.progress = progress
         self.stop = stop or threading.Event()
@@ -1191,28 +1207,48 @@ class Runner:
             return "stopped"
         photo: Photo = item["photo"]
         dest = item["dest"]
-        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-        try:
-            size, exact = self.adapter.http.download(
-                photo.url, dest, expected_size=photo.size,
-                referer=self.adapter.home + "/", retries=self.retries, stop=self.stop)
-        except StaleUrl:
-            return "stale"
-        except InterruptedError:
-            return "stopped"
-        except Exception as e:
-            with self.lock:
-                self.fail += 1
-            self.log(f"  ✗ {item['rel']}：{str(e)[:100]}")
-            return "fail"
-
         rel = item["rel"]
-        self.state.mark(photo.uid, rel, size)  # type: ignore[union-attr]
+        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+
+        # 大小不一致（多半是半截文件）时自动重下，最多再试 MAX_REDOWNLOAD 次，
+        # 每次重下前先删掉旧的半截文件，避免残留。
+        max_redownload = getattr(self, "redownload", 3)
+        size = exact = 0
+        for attempt in range(max_redownload + 1):
+            if self.stop.is_set():
+                return "stopped"
+            try:
+                size, exact = self.adapter.http.download(
+                    photo.url, dest, expected_size=photo.size,
+                    referer=self.adapter.home + "/", retries=self.retries, stop=self.stop)
+            except StaleUrl:
+                return "stale"
+            except InterruptedError:
+                return "stopped"
+            except Exception as e:
+                with self.lock:
+                    self.fail += 1
+                self.log(f"  ✗ {rel}：{str(e)[:100]}")
+                return "fail"
+            if exact:
+                break
+            # 不完整：删掉半截文件，稍后重下
+            _silent_remove(dest)
+            if attempt < max_redownload:
+                self.log(f"  ↻ 大小偏小疑似截断，正在重下：{rel}（{size} vs {photo.size}）")
+                time.sleep(0.5)
+
+        if exact:
+            self.state.mark(photo.uid, rel, size)  # type: ignore[union-attr]
+        else:
+            # 多次重下仍不一致：不记入"已完成"，删除半截文件，下次重跑会再补下
+            self.state.mark(photo.uid, rel, size, exact=False)  # type: ignore[union-attr]
+            _silent_remove(dest)
         with self.lock:
             self.ok += 1
             self.bytes += size
             if not exact:
-                self.log(f"  ! 大小与接口不一致：{rel}（{size} vs {photo.size}）")
+                self.log(f"  ! 大小与接口不一致（重下 {max_redownload} 次仍偏小，已标记待补下）：{rel}（{size} vs {photo.size}）")
             if self.ok % 20 == 0:
                 self.state.save()  # type: ignore[union-attr]
         item["done"] = True
