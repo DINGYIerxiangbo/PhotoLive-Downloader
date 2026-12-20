@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="">
+    <div>
+      <h1>照片直播原图下载器</h1>
+      <p class="sub">PhotoPlus · 享像派 · 拍立享 · 喔图</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <label class="lbl">照片直播链接</label>
+    <textarea id="url" rows="3" placeholder="https://live.photoplus.cn/live/pc/39473517/#/live"></textarea>
+    <div class="row">
+      <button id="btn-current" class="mini">读取当前标签页</button>
+      <button id="btn-detect" class="mini">解析</button>
+    </div>
+    <div id="info" class="info hidden"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label class="lbl inline">二级目录</label>
+      <select id="group">
+        <option value="auto">自动（有相册按相册，否则按日期）</option>
+        <option value="date">按拍摄日期</option>
+        <option value="album">按相册分组</option>
+        <option value="none">不分二级目录</option>
+      </select>
+    </div>
+    <div class="row">
+      <label class="lbl inline">每分组最多</label>
+      <input id="limit" type="number" min="0" value="0" step="10">
+      <span class="hint">张（0 = 全部）</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row actions">
+      <button id="btn-start" class="primary">开始下载</button>
+      <button id="btn-stop" class="ghost" disabled>暂停</button>
+    </div>
+    <div class="bar"><div id="bar-fill"></div></div>
+    <div id="status" class="status">就绪</div>
+  </section>
+
+  <section class="hintbox">
+    <b>提示</b>
+    <ul>
+      <li>文件会存到 Chrome 的默认下载目录，自动建好「活动 / 日期」文件夹。</li>
+      <li>如果 Chrome 开启了「下载前询问保存位置」，几千张会一直弹窗 —— 请到
+        <code>chrome://settings/downloads</code> 关掉它。</li>
+      <li>同名不同图会自动加「 (2)」，不会互相覆盖。</li>
+      <li>关掉弹窗不影响下载，但进度要重新打开弹窗查看；中断后可点「开始下载」继续，已下完的会跳过。</li>
+    </ul>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>

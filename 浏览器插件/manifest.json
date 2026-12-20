@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "照片直播原图下载器",
+  "version": "1.0.1",
+  "description": "一键批量下载照片直播原图（PhotoPlus / 享像派 / 拍立享 / 喔图），自动按「活动 / 日期」建好文件夹",
+  "permissions": [
+    "downloads",
+    "storage",
+    "unlimitedStorage",
+    "alarms",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://live.photoplus.cn/*",
+    "https://int.xxpie.com/*",
+    "https://www.xxpie.com/*",
+    "https://mapi.pailixiang.com/*",
+    "https://www.pailixiang.com/*",
+    "https://live.pailixiang.com/*",
+    "https://m.alltuu.com/*",
+    "https://v4c.alltuu.com/*",
+    "https://pb.plusx.cn/*",
+    "https://imagex.xxpie.com/*",
+    "https://phnw1.pailixiang.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "照片直播原图下载器",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://live.photoplus.cn/*",
+        "https://www.xxpie.com/*",
+        "https://www.pailixiang.com/*",
+        "https://live.pailixiang.com/*",
+        "https://m.alltuu.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

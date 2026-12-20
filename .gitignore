@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.part
+*.tmp
+
+# 下载状态与产物（断点续传状态、清单等，不入库）
+.download_state.json
+_下载清单.csv
+_活动信息.json
+下载/
+
+# 打包构建产物
+build/
+dist/
+*.spec
+venv/
+*.exe
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
