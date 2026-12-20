@@ -6,10 +6,10 @@
 
 | 平台 | 链接示例 |
 |---|---|
-| PhotoPlus 图片直播 | `https://live.photoplus.cn/live/pc/39473517/#/live` |
-| 享像派 xxpie | `https://www.xxpie.com/m/album?id=6acdf46a...` |
-| 拍立享 pailixiang | `https://www.pailixiang.com/album_ia9758042220.html` |
-| 喔图 alltuu | `https://m.alltuu.com/album/d3d0801.../?from=qrCode&menu=live` |
+| PhotoPlus 图片直播 | `https://live.photoplus.cn/live/pc/<活动号>/#/live` |
+| 享像派 xxpie | `https://www.xxpie.com/m/album?id=<相册ID>` |
+| 拍立享 pailixiang | `https://www.pailixiang.com/album_ia<编号>.html` |
+| 喔图 alltuu | `https://m.alltuu.com/album/<相册ID>/...` |
 
 ## ✨ 功能特性
 
@@ -33,7 +33,7 @@
 
 ```bash
 # 单个活动
-python photo_live_dl.py "https://live.photoplus.cn/live/pc/39473517/#/live" -o "D:\照片"
+python photo_live_dl.py "照片直播链接" -o "D:\照片"
 
 # 一次多个活动
 python photo_live_dl.py "链接1" "链接2" -o "D:\照片"

@@ -1285,9 +1285,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=f"{APP_NAME} v{VERSION} —— 批量下载照片直播原图，按活动/日期分二级目录",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""示例：
-  python photo_live_dl.py "https://www.xxpie.com/m/album?id=xxxx"
-  python photo_live_dl.py "https://live.photoplus.cn/live/pc/39473517/#/live" -o "D:\\照片"
-  python photo_live_dl.py --list "https://live.photoplus.cn/live/pc/39473517/#/live"
+  python photo_live_dl.py "照片直播链接" -o "D:\\照片"
+  python photo_live_dl.py --list "照片直播链接"
   python photo_live_dl.py "链接1" "链接2" --group date --workers 12
   python photo_live_dl.py --gui
 """)
